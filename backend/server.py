@@ -402,10 +402,11 @@ async def _upsert_user_and_jwt(discord_user: dict, refresh_token: Optional[str],
             role = forced_role
 
     avatar = discord_user.get("avatar")
+    avatar_idx = (int(discord_id) % 5) if discord_id.isdigit() else (abs(hash(discord_id)) % 5)
     avatar_url = (
         f"https://cdn.discordapp.com/avatars/{discord_id}/{avatar}.png"
         if avatar
-        else f"https://cdn.discordapp.com/embed/avatars/{int(discord_id) % 5}.png"
+        else f"https://cdn.discordapp.com/embed/avatars/{avatar_idx}.png"
     )
 
     if existing:
