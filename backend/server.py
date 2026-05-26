@@ -1363,6 +1363,61 @@ async def fivem_config(server: dict = Depends(get_server_by_token)):
     return {"config": sanitize_mongo(cfg) if cfg else {"sections": DEFAULT_CONFIG_SECTIONS}}
 
 
+class ScreenshotIn(BaseModel):
+    player_id: str
+    player_name: Optional[str] = ""
+    image_data: str  # data:image/jpeg;base64,xxx OR raw URL
+    meta: Optional[Dict[str, Any]] = None
+
+
+@api.post("/fivem/screenshot")
+async def fivem_screenshot(payload: ScreenshotIn, server: dict = Depends(get_server_by_token)):
+    """Receive a player screenshot from the FiveM resource (screenshot-basic).
+    Stores the latest screenshot per (server, player) and broadcasts to the room."""
+    entry = {
+        "id": new_id("scn_"),
+        "server_id": server["id"],
+        "player_id": payload.player_id,
+        "player_name": payload.player_name or payload.player_id,
+        "image_data": payload.image_data,
+        "meta": payload.meta or {},
+        "timestamp": now_iso(),
+    }
+    # Upsert: keep only the latest screenshot per player to avoid bloat
+    await db.player_screenshots.update_one(
+        {"server_id": server["id"], "player_id": payload.player_id},
+        {"$set": entry},
+        upsert=True,
+    )
+    await sio.emit("player_screenshot", entry, room=f"server:{server['id']}")
+    return {"ok": True, "id": entry["id"]}
+
+
+@api.get("/servers/{server_id}/player-cams")
+async def player_cams(server_id: str, user: dict = Depends(get_current_user)):
+    server = await db.servers.find_one({"id": server_id})
+    if not server:
+        raise HTTPException(status_code=404, detail="Server not found")
+    if not await _user_has_server_access(user, server):
+        raise HTTPException(status_code=403, detail="No access")
+    items = [sanitize_mongo(s) for s in await db.player_screenshots.find({"server_id": server_id}).sort("timestamp", -1).to_list(64)]
+    return {"cams": items, "count": len(items)}
+
+
+@api.post("/servers/{server_id}/player-cams/request")
+async def request_player_cam(server_id: str, player_id: str = Query(...), user: dict = Depends(get_current_user)):
+    """Request an on-demand screenshot from a specific player. Emits a Socket.IO event
+    that the FiveM resource listens to."""
+    server = await db.servers.find_one({"id": server_id})
+    if not server:
+        raise HTTPException(status_code=404, detail="Server not found")
+    if not await _user_has_server_access(user, server):
+        raise HTTPException(status_code=403, detail="No access")
+    await sio.emit("request_screenshot", {"server_id": server_id, "player_id": player_id}, room=f"server:{server_id}")
+    await audit(user["id"], "player_cam.request", player_id, {"server_id": server_id})
+    return {"ok": True, "player_id": player_id}
+
+
 # ─────────────────────────────────────────────────────────────────────────────
 # Startup tasks
 # ─────────────────────────────────────────────────────────────────────────────
@@ -1462,6 +1517,27 @@ async def on_startup():
                 "name": n, "description": d, "price": p,
                 "image_url": "", "badge": b, "discount_percent": 0,
                 "active": True, "created_at": now_iso(),
+            })
+        # Seed player cams (placeholder GTA-like screens)
+        gta_imgs = [
+            "https://images.unsplash.com/photo-1606503153255-59d8b8b21cf6?w=640&q=70",
+            "https://images.unsplash.com/photo-1542751371-adc38448a05e?w=640&q=70",
+            "https://images.unsplash.com/photo-1538481199705-c710c4e965fc?w=640&q=70",
+            "https://images.unsplash.com/photo-1551103782-8ab07afd45c1?w=640&q=70",
+            "https://images.unsplash.com/photo-1493711662062-fa541adb3fc8?w=640&q=70",
+            "https://images.unsplash.com/photo-1551434678-e076c223a692?w=640&q=70",
+            "https://images.unsplash.com/photo-1542038784456-1ea8e935640e?w=640&q=70",
+            "https://images.unsplash.com/photo-1517232115160-ff93364542dd?w=640&q=70",
+        ]
+        for i in range(8):
+            await db.player_screenshots.insert_one({
+                "id": new_id("scn_"),
+                "server_id": demo_id,
+                "player_id": f"discord_{1000 + i}",
+                "player_name": f"Player_{i:03d}",
+                "image_data": gta_imgs[i],
+                "meta": {"job": random.choice(["police", "civil", "ems", "mechanic"]), "zone": random.choice(["Vinewood", "Sandy Shores", "Paleto", "Vespucci"])},
+                "timestamp": (datetime.now(timezone.utc) - timedelta(seconds=random.randint(5, 90))).isoformat(),
             })
         logger.info("✅ Demo data seeded")
 
