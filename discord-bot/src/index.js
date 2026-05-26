@@ -13,10 +13,15 @@ const {
   DISCORD_CLIENT_ID,
   DISCORD_GUILD_ID,
   DISCORD_LOG_CHANNEL_ID,
-  BSTUDIO_API_URL,
   BSTUDIO_API_TOKEN,
   BSTUDIO_SERVER_ID,
 } = process.env;
+
+// Resolve API base URL: explicit > derived from PANEL_URL > empty
+const BSTUDIO_API_URL = (
+  process.env.BSTUDIO_API_URL ||
+  (process.env.PANEL_URL ? `${process.env.PANEL_URL.replace(/\/$/, "")}/api` : "")
+);
 
 if (!DISCORD_BOT_TOKEN) {
   console.error("❌ DISCORD_BOT_TOKEN missing in .env");

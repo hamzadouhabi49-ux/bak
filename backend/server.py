@@ -24,7 +24,7 @@ import httpx
 import socketio
 from dotenv import load_dotenv
 from fastapi import FastAPI, APIRouter, HTTPException, Depends, Header, Request, Query
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, Response
 from starlette.middleware.cors import CORSMiddleware
 from motor.motor_asyncio import AsyncIOMotorClient
 from pydantic import BaseModel, Field, ConfigDict
@@ -39,10 +39,17 @@ MONGO_URL = os.environ["MONGO_URL"]
 DB_NAME = os.environ["DB_NAME"]
 DISCORD_CLIENT_ID = os.environ.get("DISCORD_CLIENT_ID", "")
 DISCORD_CLIENT_SECRET = os.environ.get("DISCORD_CLIENT_SECRET", "")
-DISCORD_REDIRECT_URI = os.environ.get("DISCORD_REDIRECT_URI", "")
+DISCORD_REDIRECT_URI = os.environ.get("DISCORD_REDIRECT_URI", "")  # optional override
 JWT_SECRET = os.environ.get("JWT_SECRET", "change_me")
 JWT_EXPIRES_HOURS = int(os.environ.get("JWT_EXPIRES_HOURS", "168"))
 SUPER_ADMIN_DISCORD_ID = os.environ.get("SUPER_ADMIN_DISCORD_ID", "")
+
+# Public URLs — leave empty to auto-detect from incoming requests (works on
+# Railway / Vercel / Cloudflare / VPS / Nginx without any code change).
+PANEL_URL_ENV = os.environ.get("PANEL_URL", "").rstrip("/")
+FRONTEND_URL_ENV = os.environ.get("FRONTEND_URL", "").rstrip("/")
+API_URL_ENV = os.environ.get("API_URL", "").rstrip("/")
+WEBSOCKET_URL_ENV = os.environ.get("WEBSOCKET_URL", "").rstrip("/")
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s - %(name)s - %(levelname)s - %(message)s")
 logger = logging.getLogger("bstudio")
@@ -140,6 +147,44 @@ def sanitize_mongo(doc: Optional[dict]) -> Optional[dict]:
     doc = dict(doc)
     doc.pop("_id", None)
     return doc
+
+
+# ─── URL auto-detection ────────────────────────────────────────────────────
+# Detects the public URL of the panel from the incoming request headers.
+# Works behind nginx / cloudflare / railway / vercel without any hardcoding.
+def detect_public_origin(request: Optional[Request]) -> str:
+    if request is None:
+        return ""
+    # X-Forwarded-Proto + X-Forwarded-Host (set by proxies)
+    proto = request.headers.get("x-forwarded-proto") or request.url.scheme or "https"
+    host = (
+        request.headers.get("x-forwarded-host")
+        or request.headers.get("host")
+        or request.url.netloc
+    )
+    return f"{proto}://{host}".rstrip("/")
+
+
+def get_urls(request: Optional[Request] = None) -> dict:
+    """Resolve PANEL_URL / API_URL / FRONTEND_URL / WEBSOCKET_URL.
+    Order of precedence:
+      1. Explicit env var
+      2. Auto-detected from the request (works on Railway/Vercel/Nginx)
+      3. Empty string (callers must handle)
+    """
+    detected = detect_public_origin(request)
+    panel_url = PANEL_URL_ENV or FRONTEND_URL_ENV or detected
+    frontend_url = FRONTEND_URL_ENV or panel_url
+    api_url = API_URL_ENV or (f"{panel_url}/api" if panel_url else "")
+    ws_url = WEBSOCKET_URL_ENV or panel_url  # Socket.IO uses the same origin
+    return {
+        "panel_url": panel_url,
+        "frontend_url": frontend_url,
+        "api_url": api_url,
+        "websocket_url": ws_url,
+        "discord_redirect_uri": DISCORD_REDIRECT_URI or (f"{panel_url}/auth/discord/callback" if panel_url else ""),
+        "detected_from": "env" if (PANEL_URL_ENV or FRONTEND_URL_ENV) else "request" if detected else "none",
+    }
 
 
 def issue_jwt(user: dict) -> str:
@@ -311,8 +356,15 @@ api = APIRouter(prefix="/api")
 
 
 @api.get("/")
-async def root():
-    return {"app": "bstudio-panel", "status": "ok", "version": "1.0.0", "time": now_iso()}
+async def root(request: Request):
+    return {"app": "bstudio-panel", "status": "ok", "version": "1.0.0", "time": now_iso(), "urls": get_urls(request)}
+
+
+@api.get("/env")
+async def public_env(request: Request):
+    """Public endpoint — returns URLs the panel will use everywhere.
+    Frontend uses it to know its own backend URL when REACT_APP_BACKEND_URL is not set."""
+    return get_urls(request)
 
 
 @api.get("/health")
@@ -328,24 +380,26 @@ async def health():
 # AUTH
 # ─────────────────────────────────────────────────────────────────────────────
 @api.get("/auth/discord/url")
-async def discord_auth_url(redirect_uri: Optional[str] = None):
+async def discord_auth_url(request: Request, redirect_uri: Optional[str] = None):
     if not DISCORD_CLIENT_ID:
         raise HTTPException(status_code=500, detail="Discord OAuth not configured")
-    ru = redirect_uri or DISCORD_REDIRECT_URI
+    ru = redirect_uri or get_urls(request)["discord_redirect_uri"]
+    if not ru:
+        raise HTTPException(status_code=500, detail="Cannot resolve Discord redirect URI")
     scope = "identify%20email%20guilds"
     url = (
         f"https://discord.com/api/oauth2/authorize"
         f"?client_id={DISCORD_CLIENT_ID}&response_type=code&scope={scope}"
         f"&redirect_uri={ru}&prompt=consent"
     )
-    return {"url": url}
+    return {"url": url, "redirect_uri": ru}
 
 
 @api.post("/auth/discord/callback")
-async def discord_callback(payload: DiscordCallbackIn):
+async def discord_callback(payload: DiscordCallbackIn, request: Request):
     if not DISCORD_CLIENT_SECRET:
         raise HTTPException(status_code=500, detail="Discord OAuth not configured")
-    ru = payload.redirect_uri or DISCORD_REDIRECT_URI
+    ru = payload.redirect_uri or get_urls(request)["discord_redirect_uri"]
     token_data = {
         "client_id": DISCORD_CLIENT_ID,
         "client_secret": DISCORD_CLIENT_SECRET,
@@ -515,10 +569,132 @@ async def create_server(payload: ServerCreateIn, user: dict = Depends(require_ro
         },
         "api_status": "online",
         "ws_status": "online",
+        "license_key": f"BStudio-{secrets.token_hex(8).upper()}",
     }
     await db.servers.insert_one({**server})
     await audit(user["id"], "server.create", sid, {"name": payload.name})
     return {"server": sanitize_mongo(server)}
+
+
+@api.get("/servers/{server_id}/fivem-config")
+async def fivem_config_json(server_id: str, request: Request, user: dict = Depends(get_current_user)):
+    """Return a JSON descriptor of the FiveM resource config (no hardcoded URL)."""
+    server = await db.servers.find_one({"id": server_id})
+    if not server:
+        raise HTTPException(status_code=404, detail="Server not found")
+    if not await _user_has_server_access(user, server):
+        raise HTTPException(status_code=403, detail="No access")
+    urls = get_urls(request)
+    return {
+        "panel_url": urls["panel_url"],
+        "api_url": urls["api_url"],
+        "websocket_url": urls["websocket_url"],
+        "server_uuid": server["id"],
+        "api_token": server["api_token"],
+        "secret_key": server["secret_key"],
+        "license_key": server.get("license_key", ""),
+        "whitelisted_ip": server.get("whitelisted_ip", ""),
+    }
+
+
+@api.get("/servers/{server_id}/fivem-config.lua")
+async def fivem_config_lua(server_id: str, request: Request, user: dict = Depends(get_current_user)):
+    """Return a ready-to-drop config.lua snippet for the bstudio_api resource.
+    All URLs are auto-detected — never hardcoded."""
+    server = await db.servers.find_one({"id": server_id})
+    if not server:
+        raise HTTPException(status_code=404, detail="Server not found")
+    if not await _user_has_server_access(user, server):
+        raise HTTPException(status_code=403, detail="No access")
+    urls = get_urls(request)
+    lua = f"""-- BStudio API · auto-generated config for server {server['name']}
+-- Generated on {now_iso()}
+-- DO NOT EDIT URLs manually — re-download from the panel if the domain changes.
+Config = Config or {{}}
+
+Config.BStudio = {{
+    panelUrl     = '{urls['panel_url']}',
+    apiUrl       = '{urls['api_url']}',
+    websocketUrl = '{urls['websocket_url']}',
+    serverUuid   = '{server['id']}',
+    licenseKey   = '{server.get('license_key', '')}',
+    apiToken     = '{server['api_token']}',
+    secretKey    = '{server['secret_key']}',
+}}
+
+-- Backwards-compatible aliases (used by older bstudio_api versions)
+Config.ApiUrl    = Config.BStudio.apiUrl
+Config.ServerId  = Config.BStudio.serverUuid
+Config.ApiToken  = Config.BStudio.apiToken
+Config.SecretKey = Config.BStudio.secretKey
+
+Config.HeartbeatInterval = 30
+Config.Debug = true
+
+Config.AllowedCategories = {{
+    connection = true, disconnection = true, death = true, staff = true,
+    shop = true, inventory = true, vehicle = true, money = true,
+    company = true, ban = true, kick = true, warn = true,
+    console = true, script = true, api = true, security = true,
+    anticheat = true, transaction = true, system = true,
+}}
+"""
+    return Response(content=lua, media_type="text/plain; charset=utf-8", headers={
+        "Content-Disposition": f'attachment; filename="config_{server_id}.lua"'
+    })
+
+
+@api.get("/servers/{server_id}/setup-guide")
+async def setup_guide(server_id: str, request: Request, user: dict = Depends(get_current_user)):
+    """Returns a markdown setup guide with the real URLs filled in."""
+    server = await db.servers.find_one({"id": server_id})
+    if not server:
+        raise HTTPException(status_code=404, detail="Server not found")
+    if not await _user_has_server_access(user, server):
+        raise HTTPException(status_code=403, detail="No access")
+    urls = get_urls(request)
+    md = f"""# Setup BStudio API for {server['name']}
+
+## 1. Download the resource
+
+```bash
+cd /path/to/fivem/resources
+# Download or copy the bstudio_api/ folder
+```
+
+## 2. Replace `config.lua` content with the auto-generated one
+
+GET `{urls['api_url']}/servers/{server_id}/fivem-config.lua` (with your JWT)
+or use the "Télécharger config" button in the panel.
+
+## 3. Add to `server.cfg`
+
+```
+ensure bstudio_api
+```
+
+## 4. Restart and verify
+
+In the FiveM console you should see:
+```
+[bstudio_api] BStudio API resource started · server_id={server['id']}
+```
+
+The panel will start receiving:
+- Heartbeats every 30s at `POST {urls['api_url']}/fivem/heartbeat`
+- Real-time logs at `POST {urls['api_url']}/fivem/log`
+- Shop sync at `GET {urls['api_url']}/fivem/shop`
+- Config sync at `GET {urls['api_url']}/fivem/config`
+
+WebSocket dashboard sync: `{urls['websocket_url']}/api/socket.io`
+
+## IP Whitelist
+
+Current whitelisted IP: `{server.get('whitelisted_ip', 'not set')}`
+
+To change it, request a reset in the panel → `/admin/ip-resets`.
+"""
+    return {"guide": md, "urls": urls}
 
 
 @api.get("/servers/{server_id}")
@@ -1225,6 +1401,7 @@ async def on_startup():
             "notes": "Auto-seeded demo server",
             "api_token": "bstudio_demo_token_001",
             "secret_key": "bstudio_demo_secret_001",
+            "license_key": "BStudio-DEMO0001",
             "active": True,
             "created_at": now_iso(),
             "stats": {"players_online": 42, "peak_players": 87, "avg_players": 38, "unique_players": 540, "uptime_hours": 720, "retention_7d_pct": 64},

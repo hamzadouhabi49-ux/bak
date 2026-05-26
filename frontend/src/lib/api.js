@@ -1,6 +1,8 @@
 import axios from "axios";
 
-const BACKEND_URL = process.env.REACT_APP_BACKEND_URL;
+// Auto-detect backend URL: env var wins, else use current origin
+// (works on Vercel/Railway/Nginx without rebuilding).
+const BACKEND_URL = process.env.REACT_APP_BACKEND_URL || (typeof window !== "undefined" ? window.location.origin : "");
 export const API_BASE = `${BACKEND_URL}/api`;
 export const WS_BASE = BACKEND_URL;
 
