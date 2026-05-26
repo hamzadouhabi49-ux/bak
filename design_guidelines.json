@@ -1,0 +1,117 @@
+{
+  "project_name": "BStudio Panel",
+  "theme": "dark",
+  "archetype": "Archetype 5 (Luxury) + Archetype 4 (Swiss & High-Contrast)",
+  "vibe": "Elite, authoritative, premium gaming SaaS, cinematic",
+  "typography": {
+    "headings": {
+      "family": "Outfit",
+      "weights": ["400", "700", "900"],
+      "usage": "Use for all page titles, card headers, and stat numbers. Apply tracking-tight for sizes > 32px."
+    },
+    "body": {
+      "family": "Manrope",
+      "weights": ["400", "500", "600"],
+      "usage": "Use for table data, descriptive text, and general UI elements."
+    },
+    "mono": {
+      "family": "JetBrains Mono",
+      "weights": ["400"],
+      "usage": "Use exclusively for live console logs, server IPs, and IDs."
+    }
+  },
+  "colors": {
+    "background": {
+      "base": "#050505",
+      "surface": "#0a0a0a",
+      "elevated": "#121212"
+    },
+    "accents": {
+      "primary": "#FFD700",
+      "primary_hover": "#FBBF24",
+      "secondary": "#C0C0C0",
+      "secondary_hover": "#E5E5E5"
+    },
+    "text": {
+      "primary": "#FFFFFF",
+      "secondary": "#A3A3A3",
+      "muted": "#525252"
+    },
+    "status": {
+      "online": "#10B981",
+      "offline": "#EF4444",
+      "warning": "#F59E0B"
+    },
+    "borders": {
+      "subtle": "rgba(255, 255, 255, 0.05)",
+      "gold_glow": "rgba(255, 215, 0, 0.15)"
+    }
+  },
+  "visual_enhancers": {
+    "glassmorphism": {
+      "style": "Crystal Glass",
+      "classes": "backdrop-blur-xl bg-white/[0.02] border border-white/10 shadow-[0_8px_32px_rgba(0,0,0,0.4)]"
+    },
+    "gold_glow": {
+      "style": "Premium Shadow",
+      "classes": "shadow-[0_0_15px_rgba(255,215,0,0.1)] border border-yellow-500/20"
+    },
+    "gradients": {
+      "primary_button": "bg-gradient-to-r from-yellow-600 to-yellow-400 text-black font-semibold hover:from-yellow-500 hover:to-yellow-300 transition-all duration-300",
+      "text_gold": "bg-clip-text text-transparent bg-gradient-to-r from-yellow-500 to-yellow-200"
+    }
+  },
+  "components": {
+    "buttons": {
+      "primary": "Use gradients.primary_button. Add drop-shadow-[0_0_8px_rgba(255,215,0,0.3)] on hover. ALWAYS include data-testid.",
+      "secondary": "Glassmorphic style: bg-white/5 border border-white/10 hover:bg-white/10 text-white transition-all. ALWAYS include data-testid.",
+      "discord": "bg-[#5865F2] hover:bg-[#4752C4] text-white flex items-center justify-center gap-2. ALWAYS include data-testid."
+    },
+    "cards": {
+      "stat_card": "Use visual_enhancers.glassmorphism classes. Layout: bento grid style. Use generous padding (p-6).",
+      "login_card": "Centered absolute glass card over the login_background image. Use heavy blur: backdrop-blur-2xl bg-black/40 border border-white/10 p-8 sm:p-12 rounded-2xl."
+    },
+    "tables": {
+      "style": "Go cardless or flat rectangular. Dense spacing. text-sm. Sticky headers with backdrop-blur-md bg-black/60. Rows have border-b border-white/5. Hover state on rows: bg-white/[0.02].",
+      "badges": "Pill shaped (rounded-full). Gold for premium/VIP, Emerald for Online, Red for Offline/Expired. text-xs font-bold uppercase tracking-wider px-2.5 py-0.5."
+    },
+    "sidebar": {
+      "style": "Fixed, border-r border-white/5 bg-[#050505]/95 backdrop-blur-md. Active links get a subtle gold left border (border-l-2 border-yellow-500) and text-yellow-500. Inactive text-gray-400 hover:text-gray-200."
+    }
+  },
+  "layout_and_spacing": {
+    "bento_grid": "Grid template cols: 1 (mobile) to 4 (desktop). Tight gaps (gap-4 or gap-6) for dashboards. Every pixel utilized. h-full on children.",
+    "padding": "Generous. p-6 or p-8 inside cards. Dashboard main content area gets p-6 lg:p-10.",
+    "alignment": "Optical alignment. Left-align dense content and tables. Only center the login card."
+  },
+  "motion": {
+    "hover": "Translate-y-[-2px] for interactive cards. Opacity and border-color transitions duration-300 ease-out.",
+    "page_load": "Staggered fade-in-up (framer-motion) for dashboard grid items. 0.1s stagger.",
+    "logs_ws": "Pulsing green dot animation for live websocket connection status."
+  },
+  "media": {
+    "logo": {
+      "url": "https://customer-assets.emergentagent.com/job_a8fabe80-a5d0-49e5-ab22-e1c480ab15b3/artifacts/z0tn3p6r_bstudio.png",
+      "description": "BAAKIII Studio with crown - gold/silver metallic typography on black. Use as the main brand logo in sidebar and login page.",
+      "category": "brand_logo"
+    },
+    "login_background": {
+      "url": "https://static.prod-images.emergentagent.com/jobs/a8fabe80-a5d0-49e5-ab22-e1c480ab15b3/images/664b02c8b468119d3ef3e7e0a6319ac5e809e6cfb1ef4384b55465c5852d5e57.png",
+      "description": "Abstract dark luxury background with metallic gold and silver dust particles floating over a deep black reflective surface.",
+      "category": "hero_background"
+    }
+  },
+  "testing": {
+    "requirements": "All interactive and key informational elements MUST include a data-testid attribute.",
+    "convention": "kebab-case, role-based. Examples: data-testid='login-discord-button', data-testid='sidebar-servers-link', data-testid='server-action-menu'."
+  },
+  "instructions_to_main_agent": [
+    "Ensure the dashboard matches the 4-column reference layout but replaces the purple theme with the gold/silver palette provided.",
+    "Use Shadcn UI extensively but heavily customize it to remove the default 'Vercel' look: apply dark mode by default, use the defined fonts, and inject the gold/silver borders.",
+    "All components MUST be built using .js or .jsx files (not .tsx) as requested.",
+    "Implement the live console using a specialized log viewer layout, utilizing JetBrains Mono for output lines.",
+    "Include 'data-testid' on ALL buttons, links, inputs, and major sections.",
+    "Replace typical Shadcn card borders with 'border-white/5' or 'border-yellow-500/20' depending on hierarchy.",
+    "Avoid 'AI-slop purple-on-white', strictly follow the ultra-premium dark theme and metallic accents."
+  ]
+}
