@@ -3,11 +3,12 @@ import { useAuth, isAdmin } from "../../lib/auth";
 import { LOGO_URL } from "../../lib/api";
 import {
   Server, ShoppingBag, Users, ScrollText, Terminal, Map as MapIcon, Settings,
-  Shield, Eye, Tv, Code2, LogOut, BarChart3, FileWarning, History, UsersRound, ChevronRight,
+  Shield, Eye, Tv, Code2, LogOut, BarChart3, FileWarning, History, UsersRound, ChevronRight, BookOpen,
 } from "lucide-react";
 
 const navTop = [
   { to: "/servers", icon: Server, label: "Serveurs", testid: "sidebar-servers-link" },
+  { to: "/docs", icon: BookOpen, label: "Documentation", testid: "sidebar-docs-link" },
 ];
 
 const adminLinks = [

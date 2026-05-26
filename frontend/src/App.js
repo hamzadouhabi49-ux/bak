@@ -23,6 +23,9 @@ import Clients from "./pages/admin/Clients";
 import IpResets from "./pages/admin/IpResets";
 import Audit from "./pages/admin/Audit";
 
+import DocsHome from "./pages/docs/DocsHome";
+import DocsArticle from "./pages/docs/DocsArticle";
+
 import "./App.css";
 
 function App() {
@@ -59,6 +62,9 @@ function App() {
           <Route path="/admin/servers" element={<ServersList />} />
           <Route path="/admin/ip-resets" element={<IpResets />} />
           <Route path="/admin/audit-logs" element={<Audit />} />
+
+          <Route path="/docs" element={<DocsHome />} />
+          <Route path="/docs/:slug" element={<DocsArticle />} />
 
           <Route path="*" element={<Navigate to="/servers" replace />} />
         </Routes>

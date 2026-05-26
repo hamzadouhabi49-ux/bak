@@ -6,14 +6,13 @@ import api from "../../lib/api";
 import AppLayout from "../../components/layout/AppLayout";
 import { PageHeader, StatCard, Card, Badge, SectionTitle } from "../../components/layout/Common";
 import { Users, Activity, Clock, Shield, Wifi, ArrowUpRight, Trophy, Download, BookOpen, Copy } from "lucide-react";
+import { Link } from "react-router-dom";
 import { toast } from "sonner";
 
 export default function ServerOverview() {
   const { id } = useParams();
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
-  const [showSetup, setShowSetup] = useState(false);
-  const [setupData, setSetupData] = useState(null);
 
   useEffect(() => {
     api.get(`/servers/${id}/overview`).then((r) => setData(r.data)).catch(() => toast.error("Erreur chargement")).finally(() => setLoading(false));
@@ -40,13 +39,6 @@ export default function ServerOverview() {
     } catch (e) { toast.error("Erreur téléchargement"); }
   };
 
-  const openSetup = async () => {
-    try {
-      const { data: g } = await api.get(`/servers/${id}/setup-guide`);
-      setSetupData(g); setShowSetup(true);
-    } catch (e) { toast.error("Erreur"); }
-  };
-
   return (
     <AppLayout>
       <PageHeader
@@ -57,7 +49,7 @@ export default function ServerOverview() {
             <Badge variant="online" testid="overview-api-status"><span className="pulse-dot" /> API {data.api_status}</Badge>
             <Badge variant="online" testid="overview-ws-status"><span className="pulse-dot" /> WS {data.ws_status}</Badge>
             <Badge variant="gold" testid="overview-mode">{s.mode}</Badge>
-            <button onClick={openSetup} className="btn-ghost" data-testid="open-setup-guide-btn"><BookOpen size={14} /> Guide setup</button>
+            <Link to="/docs/create-panel" className="btn-ghost" data-testid="open-docs-btn"><BookOpen size={14} /> Documentation</Link>
             <button onClick={downloadConfig} className="btn-gold" data-testid="download-fivem-config-btn"><Download size={14} /> config.lua</button>
           </>
         }
@@ -139,24 +131,6 @@ export default function ServerOverview() {
           </div>
         </Card>
       </div>
-
-      {showSetup && setupData && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4" style={{ background: "rgba(0,0,0,0.7)", backdropFilter: "blur(8px)" }} onClick={() => setShowSetup(false)} data-testid="setup-modal">
-          <div className="glass-strong rounded-2xl p-6 max-w-3xl w-full max-h-[80vh] overflow-y-auto" onClick={(e) => e.stopPropagation()}>
-            <div className="flex items-center justify-between mb-4">
-              <h2 className="text-2xl font-bold gold-text" style={{ fontFamily: "Outfit" }}>Guide d'installation</h2>
-              <button onClick={() => { navigator.clipboard.writeText(setupData.guide); toast.success("Copié"); }} className="btn-ghost" data-testid="copy-guide-btn"><Copy size={14} /> Copier</button>
-            </div>
-            <div className="rounded-lg p-3 mb-4 text-xs font-mono" style={{ background: "rgba(255,215,0,0.05)", border: "1px solid rgba(255,215,0,0.2)" }}>
-              <div className="text-yellow-400 mb-1">URLs auto-détectées (source: {setupData.urls.detected_from}):</div>
-              <div>panel: {setupData.urls.panel_url}</div>
-              <div>api: {setupData.urls.api_url}</div>
-              <div>websocket: {setupData.urls.websocket_url}</div>
-            </div>
-            <pre className="whitespace-pre-wrap text-sm text-neutral-300 font-mono">{setupData.guide}</pre>
-          </div>
-        </div>
-      )}
     </AppLayout>
   );
 }
