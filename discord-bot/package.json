@@ -1,0 +1,21 @@
+{
+  "name": "bstudio-discord-bot",
+  "version": "1.0.0",
+  "description": "BStudio Panel Discord bot - logs, moderation, IP reset notifications, slash commands.",
+  "main": "src/index.js",
+  "type": "commonjs",
+  "scripts": {
+    "start": "node src/index.js",
+    "dev": "node --watch src/index.js",
+    "register": "node src/register-commands.js"
+  },
+  "dependencies": {
+    "discord.js": "^14.16.3",
+    "dotenv": "^16.4.5",
+    "axios": "^1.7.7",
+    "socket.io-client": "^4.7.5"
+  },
+  "engines": {
+    "node": ">=18.0.0"
+  }
+}

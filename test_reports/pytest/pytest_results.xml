@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?><testsuites name="pytest tests"><testsuite name="pytest" errors="1" failures="2" skipped="0" tests="34" time="3.186" timestamp="2026-05-26T01:17:00.521859+00:00" hostname="agent-env-1004cade-9a49-406a-9554-c2b8b28c1a9c"><testcase classname="backend.tests.backend_test" name="test_root" time="0.295" /><testcase classname="backend.tests.backend_test" name="test_dev_login_super_admin" time="0.057" /><testcase classname="backend.tests.backend_test" name="test_dev_login_owner_role" time="0.050"><failure message="assert 500 == 200&#10; +  where 500 = &lt;Response [500]&gt;.status_code">backend/tests/backend_test.py:65: in test_dev_login_owner_role
+    assert r.status_code == 200
+E   assert 500 == 200
+E    +  where 500 = &lt;Response [500]&gt;.status_code</failure></testcase><testcase classname="backend.tests.backend_test" name="test_me_with_jwt" time="0.140" /><testcase classname="backend.tests.backend_test" name="test_me_without_jwt" time="0.049" /><testcase classname="backend.tests.backend_test" name="test_discord_url" time="0.050" /><testcase classname="backend.tests.backend_test" name="test_list_servers" time="0.050" /><testcase classname="backend.tests.backend_test" name="test_get_server" time="0.054" /><testcase classname="backend.tests.backend_test" name="test_create_server" time="0.103" /><testcase classname="backend.tests.backend_test" name="test_patch_server" time="0.060" /><testcase classname="backend.tests.backend_test" name="test_server_overview" time="0.061" /><testcase classname="backend.tests.backend_test" name="test_non_admin_cannot_create_server" time="0.050"><error message="failed on setup with &quot;AssertionError: Internal Server Error&#10;assert 500 == 200&#10; +  where 500 = &lt;Response [500]&gt;.status_code&quot;">backend/tests/backend_test.py:35: in owner_token
+    assert r.status_code == 200, r.text
+E   AssertionError: Internal Server Error
+E   assert 500 == 200
+E    +  where 500 = &lt;Response [500]&gt;.status_code</error></testcase><testcase classname="backend.tests.backend_test" name="test_list_logs" time="0.054" /><testcase classname="backend.tests.backend_test" name="test_logs_filter" time="0.055" /><testcase classname="backend.tests.backend_test" name="test_create_log" time="0.049" /><testcase classname="backend.tests.backend_test" name="test_list_players" time="0.050" /><testcase classname="backend.tests.backend_test" name="test_player_action_warn" time="0.049" /><testcase classname="backend.tests.backend_test" name="test_bans_flow" time="0.195" /><testcase classname="backend.tests.backend_test" name="test_shop_categories" time="0.054" /><testcase classname="backend.tests.backend_test" name="test_create_shop_category" time="0.052" /><testcase classname="backend.tests.backend_test" name="test_shop_products" time="0.053" /><testcase classname="backend.tests.backend_test" name="test_create_shop_product" time="0.107" /><testcase classname="backend.tests.backend_test" name="test_coins_adjust" time="0.151" /><testcase classname="backend.tests.backend_test" name="test_get_config" time="0.050" /><testcase classname="backend.tests.backend_test" name="test_update_config" time="0.052" /><testcase classname="backend.tests.backend_test" name="test_list_scripts" time="0.078" /><testcase classname="backend.tests.backend_test" name="test_script_action" time="0.053" /><testcase classname="backend.tests.backend_test" name="test_lookup" time="0.052" /><testcase classname="backend.tests.backend_test" name="test_admin_clients" time="0.052" /><testcase classname="backend.tests.backend_test" name="test_admin_audit" time="0.061" /><testcase classname="backend.tests.backend_test" name="test_admin_analytics" time="0.050" /><testcase classname="backend.tests.backend_test" name="test_admin_set_role" time="0.052"><failure message="requests.exceptions.JSONDecodeError: Expecting value: line 1 column 1 (char 0)">/root/.venv/lib/python3.11/site-packages/requests/models.py:1116: in json
+    return complexjson.loads(self.text, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/usr/local/lib/python3.11/json/__init__.py:346: in loads
+    return _default_decoder.decode(s)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^
+/usr/local/lib/python3.11/json/decoder.py:337: in decode
+    obj, end = self.raw_decode(s, idx=_w(s, 0).end())
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/usr/local/lib/python3.11/json/decoder.py:355: in raw_decode
+    raise JSONDecodeError("Expecting value", s, err.value) from None
+E   json.decoder.JSONDecodeError: Expecting value: line 1 column 1 (char 0)
+
+During handling of the above exception, another exception occurred:
+backend/tests/backend_test.py:304: in test_admin_set_role
+    json={"discord_id": "dev_role_test", "username": "RoleTest", "role": "owner"}).json()
+                                                                                   ^^^^^^
+/root/.venv/lib/python3.11/site-packages/requests/models.py:1120: in json
+    raise RequestsJSONDecodeError(e.msg, e.doc, e.pos)
+E   requests.exceptions.JSONDecodeError: Expecting value: line 1 column 1 (char 0)</failure></testcase><testcase classname="backend.tests.backend_test" name="test_ip_resets_flow" time="0.183" /><testcase classname="backend.tests.backend_test" name="test_fivem_endpoints_ip_check" time="0.457" /></testsuite></testsuites>
